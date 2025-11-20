@@ -7,6 +7,9 @@ let currentImage = null;
 let rotation = 0;
 let originalImageData = null;
 
+// WebRTC Camera State
+let cameraStream = null;
+
 // DOM Elements
 const generateBtn = document.getElementById('generate-btn');
 const gradeSelect = document.getElementById('grade-select');
@@ -38,16 +41,34 @@ const newDictationBtn = document.getElementById('new-dictation-btn');
 
 const statusDiv = document.getElementById('status');
 
+// WebRTC Camera DOM Elements
+const cameraModal = document.getElementById('camera-modal');
+const cameraCloseBtn = document.getElementById('camera-close-btn');
+const cameraVideo = document.getElementById('camera-video');
+const cameraSnapshotCanvas = document.getElementById('camera-snapshot-canvas');
+const cameraCaptureBtn = document.getElementById('camera-capture-btn');
+const cameraRetryBtn = document.getElementById('camera-retry-btn');
+const cameraUseBtn = document.getElementById('camera-use-btn');
+const cameraLoading = document.getElementById('camera-loading');
+const cameraPermissionError = document.getElementById('camera-permission-error');
+const cameraSnapshotControls = document.getElementById('camera-snapshot-controls');
+
 // Event Listeners
 generateBtn.addEventListener('click', handleGenerate);
 uploadBtn.addEventListener('click', () => showStep(stepUpload));
-cameraBtn.addEventListener('click', () => cameraInput.click());
+cameraBtn.addEventListener('click', openCameraModal);
 galleryBtn.addEventListener('click', () => galleryInput.click());
 cameraInput.addEventListener('change', handleImageSelect);
 galleryInput.addEventListener('change', handleImageSelect);
 rotateBtn.addEventListener('click', handleRotate);
 evaluateBtn.addEventListener('click', handleEvaluate);
 newDictationBtn.addEventListener('click', resetApp);
+
+// WebRTC Camera Event Listeners
+cameraCloseBtn.addEventListener('click', closeCameraModal);
+cameraCaptureBtn.addEventListener('click', captureSnapshot);
+cameraRetryBtn.addEventListener('click', retryCapture);
+cameraUseBtn.addEventListener('click', useSnapshot);
 
 // Workflow funkce
 function showStep(step) {
@@ -333,6 +354,151 @@ function showStatus(message, type) {
     statusDiv.className = 'status';
     if (type) statusDiv.classList.add(type);
     if (!message) statusDiv.className = 'status';
+}
+
+// WebRTC Camera Functions
+
+function checkWebRTCSupport() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.warn('WebRTC not supported, using file input fallback');
+        return false;
+    }
+    return true;
+}
+
+// On page load, check support and adjust UI
+if (!checkWebRTCSupport()) {
+    // Keep original file input behavior
+    cameraBtn.addEventListener('click', () => cameraInput.click());
+}
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+    }
+});
+
+// WebRTC Camera Functions
+
+async function openCameraModal() {
+    cameraModal.classList.remove('hidden');
+    cameraLoading.classList.remove('hidden');
+    cameraPermissionError.classList.add('hidden');
+    cameraVideo.classList.remove('hidden');
+    cameraSnapshotCanvas.classList.add('hidden');
+    cameraCaptureBtn.classList.remove('hidden');
+    cameraSnapshotControls.classList.add('hidden');
+
+    try {
+        // Request camera access with optimal settings
+        const constraints = {
+            video: {
+                facingMode: 'environment', // Prefer back camera on mobile
+                width: { ideal: 1920 },
+                height: { ideal: 1080 }
+            },
+            audio: false
+        };
+
+        cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+        cameraVideo.srcObject = cameraStream;
+        cameraLoading.classList.add('hidden');
+
+        showStatus('Kamera připravena! Zaměřte diktát a stiskněte Zachytit.', 'success');
+
+    } catch (error) {
+        console.error('Camera access error:', error);
+        cameraLoading.classList.add('hidden');
+        cameraVideo.classList.add('hidden');
+        cameraPermissionError.classList.remove('hidden');
+        showStatus('Chyba při přístupu ke kameře', 'error');
+    }
+}
+
+function closeCameraModal() {
+    // Stop camera stream
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    // Reset video element
+    if (cameraVideo.srcObject) {
+        cameraVideo.srcObject = null;
+    }
+
+    // Hide modal
+    cameraModal.classList.add('hidden');
+}
+
+function captureSnapshot() {
+    // Hide video, show canvas
+    cameraVideo.classList.add('hidden');
+    cameraSnapshotCanvas.classList.remove('hidden');
+
+    // Hide capture button, show snapshot controls
+    cameraCaptureBtn.classList.add('hidden');
+    cameraSnapshotControls.classList.remove('hidden');
+
+    // Get video dimensions
+    const videoWidth = cameraVideo.videoWidth;
+    const videoHeight = cameraVideo.videoHeight;
+
+    // Set canvas size to match video
+    cameraSnapshotCanvas.width = videoWidth;
+    cameraSnapshotCanvas.height = videoHeight;
+
+    // Draw current video frame to canvas
+    const ctx = cameraSnapshotCanvas.getContext('2d');
+    ctx.drawImage(cameraVideo, 0, 0, videoWidth, videoHeight);
+
+    // Pause video stream (optional)
+    if (cameraStream) {
+        cameraStream.getVideoTracks().forEach(track => {
+            track.enabled = false;
+        });
+    }
+
+    showStatus('Snímek zachycen! Chcete jej použít?', 'info');
+}
+
+function retryCapture() {
+    // Show video again
+    cameraVideo.classList.remove('hidden');
+    cameraSnapshotCanvas.classList.add('hidden');
+
+    // Show capture button, hide snapshot controls
+    cameraCaptureBtn.classList.remove('hidden');
+    cameraSnapshotControls.classList.add('hidden');
+
+    // Resume video stream
+    if (cameraStream) {
+        cameraStream.getVideoTracks().forEach(track => {
+            track.enabled = true;
+        });
+    }
+
+    showStatus('Zkuste to znovu', 'info');
+}
+
+function useSnapshot() {
+    // Convert canvas to Blob
+    cameraSnapshotCanvas.toBlob((blob) => {
+        // Create File object from Blob
+        const file = new File([blob], 'camera-snapshot.jpg', { type: 'image/jpeg' });
+
+        // Close modal first
+        closeCameraModal();
+
+        // Use existing image processing pipeline
+        currentImage = file;
+        rotation = 0;
+        loadImageToCanvas(file);
+        previewContainer.classList.remove('hidden');
+        showStatus('Obrázek zachycen!', 'success');
+
+    }, 'image/jpeg', 0.95);
 }
 
 // Inicializace

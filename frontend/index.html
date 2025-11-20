@@ -103,6 +103,52 @@
         <div id="status" class="status"></div>
     </div>
 
+    <!-- WebRTC Camera Modal -->
+    <div id="camera-modal" class="camera-modal hidden">
+        <div class="camera-modal-content">
+            <div class="camera-header">
+                <h3>Vyfotit diktát</h3>
+                <button id="camera-close-btn" class="camera-close-btn">&times;</button>
+            </div>
+
+            <div class="camera-view">
+                <!-- Live camera stream -->
+                <video id="camera-video" autoplay playsinline></video>
+
+                <!-- Captured snapshot (hidden initially) -->
+                <canvas id="camera-snapshot-canvas" class="hidden"></canvas>
+
+                <!-- Loading/Permission states -->
+                <div id="camera-loading" class="camera-loading hidden">
+                    <div class="spinner"></div>
+                    <p>Načítání kamery...</p>
+                </div>
+
+                <div id="camera-permission-error" class="camera-error hidden">
+                    <p>⚠️ Přístup ke kameře zamítnut</p>
+                    <p class="error-hint">Povolte přístup ke kameře v nastavení prohlížeče</p>
+                </div>
+            </div>
+
+            <div class="camera-controls">
+                <!-- During live preview -->
+                <button id="camera-capture-btn" class="btn btn-primary">
+                    📷 Zachytit
+                </button>
+
+                <!-- After capture -->
+                <div id="camera-snapshot-controls" class="hidden">
+                    <button id="camera-retry-btn" class="btn btn-secondary">
+                        🔄 Zkusit znovu
+                    </button>
+                    <button id="camera-use-btn" class="btn btn-primary">
+                        ✓ Použít
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="app.js"></script>
 </body>
 </html>
